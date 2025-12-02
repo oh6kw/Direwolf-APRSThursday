@@ -35,6 +35,32 @@ CUSTOM_MESSAGES=(
     "73 to all the I-gates and digipeaters out there."
     "APRS is still the coolest tech in ham radio. Prove me wrong!"
     "Glad to be part of the HOTG community!"
+    "Celebrating another #APRSThursday with good packets!"
+    "Thursday is for tiny packets and big fun. 73!"
+    "Keep calm and APRS on - it's Thursday!"
+    "Tune in, turn on, send a packet. Happy #APRSThursday!"
+    "Sending my best 73s into the Thursday night air!"
+    "Checking the map for all the fellow Thursday trackers!"
+    "Making some QRM with my message on this #APRSThursday."
+    "The best day for APRS? Thursday, of course! CU on the air."
+    "Just a friendly Thursday beacon spreading the ham love."
+    "Another successful week of packet radio. Tnx to the net!"
+    "My Thursday evening ritual: coffee, Direwolf, and packets."
+    "Hope the digis are having as much fun as I am this Thursday!"
+    "Wishing everyone good luck with their Thursday projects and packets."
+    "CQ HOTG and happy #APRSThursday!"
+    "Packet radio: the original social media. Tnx for the QSL!"
+    "Testing my antenna system for the Thursday net. QSY to net freq!"
+    "APRS: Proof that you don't need fiber optics for connection."
+    "My weekly Thursday status update, 1200 baud style."
+    "The original 'like' button was a successful digipeat. Tnx!"
+    "If you can read this, my radio works fine with aprs"
+    "Packet radio: slow, reliable, and immune to server outages."
+    "QSL? This is my Thursday tweet for the ham world."
+    "Before push notifications, there was AX.25. Happy Thursday!"
+    "Checking in via the invisible network. Happy #APRSThursday!"
+    "This tiny packet is a digital hug from my shack to yours."
+    "Still sending data one packet at a time. The future is now (1980s edition)."
 )
 
 # 3. Delay in seconds between sending messages for consecutive callsigns.
@@ -141,5 +167,6 @@ done
 
 # Main script exits immediately. The background process handles the Unjoin.
 exit 0
+
 
 
