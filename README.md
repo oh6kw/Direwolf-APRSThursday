@@ -96,13 +96,35 @@ CALL_SIGNS=("N0CALL" "N0CALL-9")
 
 ## 🧪 Testing
 
-You can do a quick test without bothering the whole HOTG group. This sends one check-in to APRSPH:
+Every setting can be overridden on the command line, so you can test without editing the script.
 
 ```bash
+# 1. One callsign, logged at APRSPH only (no group join, nothing relayed to the net)
 CALLS="N0CALL" TARGET=APRSPH /usr/local/bin/aprsthursday.sh
+
+# 2. One callsign through ANSRVR, the real check-in + unjoin
+CALLS="N0CALL" /usr/local/bin/aprsthursday.sh
+
+# 3. Two callsigns quickly, 60 s apart instead of 15 min
+CALLS="N0CALL N0CALL-9" CALL_DELAY=60 JITTER=0 /usr/local/bin/aprsthursday.sh
+
+# 4. Without the APRS-IS listener (acks from RF only)
+CALLS="N0CALL" TARGET=APRSPH IS_HOST= /usr/local/bin/aprsthursday.sh
+
+# 5. Another APRS-IS server or another Dire Wolf
+CALLS="N0CALL" TARGET=APRSPH IS_HOST=euro.aprs2.net KISSHOST=192.168.1.50 KISSPORT=8001 /usr/local/bin/aprsthursday.sh
 ```
 
-Check that the output starts with `APRS-IS listener: … as N0CALL-14` and that the ack line says `via APRS-IS` or `via radio`.
+What to look for in the output:
+- `APRS-IS listener: … as N0CALL-14, filter g/N0CALL b/N0CALL` means the listener connected.
+- `<- ACK … via APRS-IS, igated by XXXX (qAR)` means the server confirmed the message, and tells you which igate carried it.
+- `== Done: 1 acked, 0 without ack - 2 messages sent on RF ==` is the summary line.
+
+**Check that your check-in arrived** on the public #APRSThursday lists:
+- https://aprsph.net/aprsthursday/
+- https://aprs.to/events/aprs_thursday_checkins.php
+
+> The net runs on Thursdays (UTC). Test check-ins on other days may get an ack but won't show up on the lists, so do the real check on a Thursday.
 
 ## 📅 Cron
 
