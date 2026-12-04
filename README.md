@@ -1,129 +1,129 @@
-<h1 align="center">🐺 Direwolf-APRSThursday Net Automation Script</h1>
+<h1 align="center">🐺 Direwolf-APRSThursday</h1>
 
 <p align="center">
-    A BASH script for Direwolf APRS users to automatically check-in, participate, and unjoin the weekly <b>#APRSThursday</b> net via the <b>ANSRVR</b> net server.
+A Bash script that checks one or more callsigns in to the weekly <b>#APRSThursday</b> net
+through <b>Dire Wolf</b> (KISS TCP), confirms delivery, and leaves the group again.
+Built for an unattended Raspberry Pi + cron setup.
 </p>
 
-<p align="center">
-    <strong>✨ NEW FEATURE: Random Message Selection for Varied Check-ins! ✨</strong>
-</p>
+---
 
-<hr>
+## ✨ What it does
 
-<h2>🚀 Key Features</h2>
-<ul>
-    <li><strong>Randomized Messages:</strong> Selects a random greeting from a configurable list for each check-in, making your transmissions unique every week.</li>
-    <li><strong>Multi-Callsign Support:</strong> Define multiple callsigns (e.g., base station, mobile, portable) to check in sequentially.</li>
-    <li><strong>Time-Delayed Unjoin:</strong> Automatically sends the net unjoin command (<code>U HOTG</code>) after a defined delay (default 5 minutes).</li>
-    <li><strong>Crontab Ready:</strong> Designed for reliable, automated execution on Linux/Unix systems (e.g., Raspberry Pi).</li>
-    <li><strong>KISS TCP Interface:</strong> Uses the <code>kissutil</code> tool to communicate directly with Dire Wolf via TCP/IP.</li>
-</ul>
+For every callsign in the list, in turn:
 
-<h2>⚙️ Prerequisites</h2>
-<ol>
-    <li>A functioning Linux system (e.g., Raspberry Pi, Debian, Ubuntu).</li>
-    <li><strong>Dire Wolf</strong> TNC running and configured to accept KISS TCP connections (default port <strong>8001</strong>).</li>
-    <li>The <strong><code>kissutil</code></strong> utility installed and available in the system's PATH.</li>
-</ol>
+1. **Check in.** It sends `CQ HOTG <random greeting>` to **ANSRVR** on RF, with an APRS message number `{ID}`.
+2. **Confirm.** It watches for ANSRVR's `ack` in two places:
+   - on RF, through a background `kissutil` receiver
+   - on **APRS-IS**, through a read-only connection (passcode `-1`, it can't transmit anything).
 
-<h2>🛠️ Installation and Setup</h2>
+   ANSRVR's acks often never get gated back to RF, so the APRS-IS check is what normally confirms delivery.
+3. **Resend only when it's needed.**
 
-<h3>1. Save the Script</h3>
-<p>Save the script provided below to a location on your system, for example. The recommended filename is <strong><code>aprs-net-checkin.sh</code></strong>:</p>
-<pre><code>/home/user/scripts/aprs-net-checkin.sh</code></pre>
+   | Situation | What the script does |
+   |---|---|
+   | Ack received | Done. Nothing else is sent. |
+   | Packet already on APRS-IS (an igate carried it) | No RF resends. A resend would only be dropped as a duplicate. One last try is sent only if ANSRVR never answers. |
+   | Neither | Resends after 30, 60 and 120 s. |
 
-<h3>2. Set Execution Permissions</h3>
-<p>Make the script executable:</p>
-<pre><code>chmod +x /home/user/scripts/aprs-net-checkin.sh</code></pre>
+4. **Leave the group right away.** As soon as ANSRVR replies `N:HOTG … Messages Sent`, the script sends `U HOTG`. Usually that is a few seconds after the check-in. Otherwise every check-in in the world would be gated to your local RF channel all evening.
+5. **Ack every reply** that ANSRVR or APRSPH sends to your callsigns, so the servers don't keep retrying them on the air.
 
-<h3>3. Configure User Settings</h3>
-<p>Open the script (<code>aprs-net-checkin.sh</code>) and edit the following section under <strong><code>USER CONFIGURABLE SETTINGS</code></strong>:</p>
+The log tells you exactly what happened, including which igate carried each packet:
 
-<table>
-    <thead>
-        <tr>
-            <th>Variable</th>
-            <th>Description</th>
-            <th>Default Value Example</th>
-        </tr>
-    </thead>
-    <tbody>
-        <tr>
-            <td><code>CALL_SIGNS</code></td>
-            <td>Your callsign(s) as a space-separated list.</td>
-            <td><code>("OH6KW" "OH6AH" "OH6RDA")</code></td>
-        </tr>
-        <tr>
-            <td><code>CUSTOM_MESSAGES</code></td>
-            <td>A list of greetings. One will be chosen randomly for each check-in.</td>
-            <td><code>("Happy APRSThursday!" "73 from the QTH.")</code></td>
-        </tr>
-        <tr>
-            <td><code>CALL_DELAY</code></td>
-            <td>Delay in seconds between checking in consecutive callsigns.</td>
-            <td><code>30</code></td>
-        </tr>
-        <tr>
-            <td><code>UNJOIN_DELAY</code></td>
-            <td>Delay in seconds before sending the unjoin command.</td>
-            <td><code>300</code> (5 min)</td>
-        </tr>
-    </tbody>
-</table>
+```
+2026-12-04 19:00:03 == OH6KW check-in ==
+2026-12-04 19:00:03   -> [1/4] OH6KW>APRS,WIDE1-1,WIDE2-1::ANSRVR   :CQ HOTG 73 and all the best from the OH-land!{3NW
+2026-12-04 19:00:05   <- ACK 3NW (ANSRVR -> OH6KW) on attempt 1, via APRS-IS, igated by OH6RDA (qAR)
+2026-12-04 19:00:05   -> ack CC: OH6KW -> ANSRVR (N:HOTG 9 Messages Sent{CC)
+2026-12-04 19:00:08   Unjoin OH6KW
+2026-12-04 19:00:08   -> [1/2] OH6KW>APRS,WIDE1-1,WIDE2-1::ANSRVR   :U HOTG{WLF
+2026-12-04 19:00:10   <- ACK WLF (ANSRVR -> OH6KW) on attempt 1, via APRS-IS, igated by OH6RDA (qAR)
+...
+2026-12-04 20:45:31 == Done: 8 acked, 0 without ack - 16 messages sent on RF ==
+```
 
-<h2>📅 Automation with Crontab</h2>
-<p>This script is designed to be run weekly via <strong>Crontab</strong>.</p>
+If a check-in fails, the log says whether the packet reached APRS-IS at all:
+- `never seen on APRS-IS (no igate heard it?)`
+- `it reached APRS-IS via OH6V (qAR), ANSRVR did not answer`
 
-<h3>1. Open the Crontab Editor</h3>
-<p>Run the following command for the user that runs Dire Wolf:</p>
-<pre><code>crontab -e</code></pre>
+### Other features
 
-<h3>2. Add the Job</h3>
-<p>To run the script every <strong>Thursday at 19:00 (7 PM) local time</strong>, and log all output to a file (recommended location <code>/var/log/aprs-net-checkin.log</code>), add this single line to your crontab file:</p>
+- **Multiple callsigns**, each in its own time slot (`CALL_DELAY` + random `JITTER`), so the check-ins don't collide with each other or with periodic beacons.
+- **Random greeting** from a list, different for every callsign in the same run. Texts over the 67-character APRS limit are truncated.
+- **`TARGET=APRSPH` mode** sends `HOTG <text>` to APRSPH instead. The check-in is logged on aprsthursday.net without being relayed to the whole group, and no unjoin is needed.
+- **Safe for cron.** A `flock` stops overlapping runs, every log line has a timestamp, and the APRS-IS listener reconnects by itself.
+- **Every setting can be overridden from the environment** for testing.
 
-<pre><code># Runs the APRSThursday net script every Thursday at 19:00 (7 PM).
-00 19 * * 4 /home/user/scripts/aprs-net-checkin.sh >> /var/log/aprs-net-checkin.log 2>&1</code></pre>
+## ⚙️ Requirements
 
-<table>
-    <thead>
-        <tr>
-            <th>Field</th>
-            <th>Value</th>
-            <th>Meaning</th>
-        </tr>
-    </thead>
-    <tbody>
-        <tr>
-            <td align="center"><strong>00</strong></td>
-            <td>Minute</td>
-            <td>00</td>
-        </tr>
-        <tr>
-            <td align="center"><strong>19</strong></td>
-            <td>Hour (24h)</td>
-            <td>19 (7 PM)</td>
-        </tr>
-        <tr>
-            <td align="center"><strong>*</strong></td>
-            <td>Day of Month</td>
-            <td>Every day</td>
-        </tr>
-        <tr>
-            <td align="center"><strong>*</strong></td>
-            <td>Month</td>
-            <td>Every month</td>
-        </tr>
-        <tr>
-            <td align="center"><strong>4</strong></td>
-            <td>Day of Week</td>
-            <td>Thursday (0=Sun, 4=Thu)</td>
-        </tr>
-    </tbody>
-</table>
+- Linux with **Bash** (Raspberry Pi OS, Debian, Ubuntu…). Standard tools are used: `flock`, `getent`, `grep`, `sed`, `awk`, `pgrep`.
+- **Dire Wolf** with KISS TCP enabled (`KISSPORT 8001` in `direwolf.conf`).
+- **`kissutil`** (comes with Dire Wolf) in `PATH` or at `/usr/local/bin/kissutil`.
+- *Optional but recommended:* outbound TCP to an APRS-IS server, port 14580, for the ack listener. Without it the script still works, but it sees only the acks that come over RF.
 
-<blockquote>
-    <strong>Note:</strong> Ensure your system's clock and timezone are set correctly. Crontab uses the system's default timezone unless otherwise specified.
-</blockquote>
+## 🛠️ Installation
 
-<hr>
+```bash
+sudo cp APRSThursday.sh /usr/local/bin/aprsthursday.sh
+sudo chmod 755 /usr/local/bin/aprsthursday.sh
+```
 
+Then edit the **USER SETTINGS** block at the top of the script. At minimum, set your callsigns:
+
+```bash
+CALL_SIGNS=("N0CALL" "N0CALL-9")
+```
+
+## 🔧 Settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CALL_SIGNS` | – | Callsigns to check in, in this order. Env: `CALLS="A B C"` |
+| `TARGET` | `ANSRVR` | `ANSRVR` = normal `CQ HOTG` net; `APRSPH` = log-only check-in |
+| `CUSTOM_MESSAGES` | 47 greetings | One is picked at random per callsign |
+| `CALL_DELAY` | `900` | Seconds between callsign slots |
+| `JITTER` | `90` | Random 0…N s added to each slot |
+| `MAX_TRIES` | `4` | Check-in attempts (1 + 3 resends) |
+| `RETRY_BASE` | `30` | First ack wait in seconds; doubles each time (30, 60, 120, 240) |
+| `UNJOIN_DELAY` | `30` | Max seconds to wait for ANSRVR's `Messages Sent` before `U HOTG` |
+| `UNJOIN_TRIES` | `2` | Unjoin attempts |
+| `APRS_PATH_FIELD` | `APRS,WIDE1-1,WIDE2-1` | Tocall + digipeater path |
+| `KISSHOST` / `KISSPORT` | `127.0.0.1` / `8001` | Dire Wolf KISS TCP |
+| `IS_HOST` | `rotate.aprs2.net` | APRS-IS server for the ack listener. The worldwide rotation works everywhere; a regional pool (`euro.`, `noam.`, `asia.`, `aunz.`, `soam.aprs2.net`) or your nearest Tier 2 server is a bit closer. Set it empty (`IS_HOST=`) to disable. |
+| `IS_PORT` | `14580` | APRS-IS filter port |
+| `IS_LOGIN` | first call + `-14` | Read-only login name (passcode `-1`) |
+
+## 🧪 Testing
+
+You can do a quick test without bothering the whole HOTG group. This sends one check-in to APRSPH:
+
+```bash
+CALLS="N0CALL" TARGET=APRSPH /usr/local/bin/aprsthursday.sh
+```
+
+Check that the output starts with `APRS-IS listener: … as N0CALL-14` and that the ack line says `via APRS-IS` or `via radio`.
+
+## 📅 Cron
+
+#APRSThursday runs the whole Thursday, 00:00–23:59 **UTC**. This example starts every Thursday at 19:00 system local time:
+
+```cron
+# APRSThursday check-ins every Thursday at 19:00
+00 19 * * 4 /usr/local/bin/aprsthursday.sh >> /home/pi/aprsthursday.log 2>&1
+```
+
+With 8 callsigns and the default 15-minute slots, a run takes about 1 h 50 min.
+
+## 📡 Good to know
+
+- **Why unjoin?** Sending `CQ HOTG` joins you to the group. While you're a member, ANSRVR sends you every check-in from around the world, and your igate transmits each of them on the local RF channel. Leaving right after your own check-in keeps the channel usable for everybody else.
+- **Own-call digipeaters.** A digipeater doesn't repeat packets whose source is its own callsign. If a callsign in the list belongs to a digi, its check-in is only heard directly by nearby igates.
+- **Logged on aprsthursday.net.** ANSRVR check-ins appear there automatically. Thanks to the acks, you'll know they arrived.
+
+## 📝 Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+---
+73 de OH6KW
